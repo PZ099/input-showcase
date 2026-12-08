@@ -7,7 +7,15 @@ const priority = ['Sony', '索尼', 'Xbox', '飞智', '盖世小鸡', '罗技', 
 const rank = (s) => { const n = priority.findIndex(t => s.toLowerCase().includes(t.toLowerCase())); return n < 0 ? 100 : n; };
 const kindNames = { controller: '手柄', mouse: '鼠标', keyboard: '键盘' };
 const state = { kind: 'controller', brand: '全部', query: '', cards: 'outline', view: 'outline', model: null, group: null };
-let entries = [], groups = [], lastFocus = null;
+const pageSize = 18;
+let entries = [], groups = [], lastFocus = null, visibleCount = pageSize;
+const normalize = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const brandAliases = (brand) => /罗技|logitech/i.test(brand) ? ' 罗技 Logitech ' : /雷蛇|razer/i.test(brand) ? ' 雷蛇 Razer ' : /索尼|sony/i.test(brand) ? ' 索尼 Sony ' : '';
+const modelSearch = (m) => {
+  const name = `${m.name} ${m.id} ${m.versionLabel ?? ''}`;
+  const aliases = /dualsense/i.test(name) ? (/edge/i.test(name) ? ' DS5 DSE PS5 ' : ' DS5 PS5 ') : /dualshock.?4|ds4/i.test(name) ? ' DS4 PS4 ' : '';
+  return normalize(name + aliases);
+};
 
 async function start() {
   try {
@@ -22,7 +30,7 @@ async function start() {
       grouped.get(key).models.push(m);
     }
     groups = [...grouped.values()].sort((a, b) => rank(a.brand) - rank(b.brand) || a.brand.localeCompare(b.brand, 'zh-CN') || a.name.localeCompare(b.name, 'zh-CN'));
-    renderWall(manifest.models);
+    if (!matchMedia('(max-width: 700px)').matches && !navigator.connection?.saveData) renderWall(manifest.models);
     renderHero();
     renderBrands(); renderGrid(); initDemo(manifest.models);
     document.body.dataset.ready = 'true';
@@ -34,9 +42,9 @@ async function start() {
 
 function renderWall(models) {
   const fragment = document.createDocumentFragment();
-  // A coprime stride interleaves every model without repeating or dropping any.
-  for (let i = 0; i < models.length; i++) {
-    const m = models[(i * 53) % models.length];
+  const count = Math.min(18, models.length);
+  for (let i = 0; i < count; i++) {
+    const m = models[Math.floor(i * models.length / count)];
     const img = make('img'); img.src = m.outline; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; fragment.append(img);
   }
   $('#model-wall').append(fragment);
@@ -53,15 +61,22 @@ function renderBrands() {
   const fragment = document.createDocumentFragment();
   ['全部', ...brands].forEach(brand => {
     const button = make('button', 'brand-chip', brand); button.type = 'button'; button.setAttribute('aria-pressed', brand === state.brand);
-    button.addEventListener('click', () => { state.brand = brand; renderBrands(); renderGrid(); }); fragment.append(button);
+    button.addEventListener('click', () => { state.brand = brand; renderBrands(); renderGrid(); [...$('#brand-filters').children].find(b => b.textContent === brand)?.focus({ preventScroll: true }); }); fragment.append(button);
   });
   $('#brand-filters').replaceChildren(fragment);
 }
-function renderGrid() {
-  const query = state.query.trim().toLowerCase();
-  const filtered = groups.filter(g => g.kind === state.kind && (state.brand === '全部' || g.brand === state.brand) && (!query || `${g.name} ${g.brand} ${g.models.map(m => `${m.name} ${m.id} ${m.versionLabel}`).join(' ')}`.toLowerCase().includes(query)));
+function renderGrid(append = false) {
+  if (!append) visibleCount = pageSize;
+  const terms = state.query.trim().split(/\s+/).map(normalize).filter(Boolean);
+  const matches = (s) => terms.every(t => s.includes(t));
+  const filtered = groups.filter(g => {
+    const groupText = normalize(g.name + g.brand + brandAliases(g.brand));
+    return g.kind === state.kind && (state.brand === '全部' || g.brand === state.brand) &&
+      (matches(groupText) || g.models.some(m => matches(groupText + modelSearch(m))));
+  });
   const fragment = document.createDocumentFragment();
-  filtered.forEach(group => {
+  const first = append ? visibleCount - pageSize : 0;
+  filtered.slice(first, visibleCount).forEach(group => {
     const m = group.models[0], button = make('button', 'model-card'); button.type = 'button'; button.dataset.kind = group.kind;
     button.setAttribute('aria-label', `查看 ${group.brand} ${group.name} 的版本与图集`);
     const img = make('img'); img.src = state.cards === 'atlas' ? m.atlasThumb || m.atlas || m.outline : m.outline; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
@@ -69,8 +84,14 @@ function renderGrid() {
     button.addEventListener('click', () => openGroup(group, button)); fragment.append(button);
   });
   if (!filtered.length) fragment.append(make('p', 'empty-state', state.kind === 'keyboard' && !entries.some(m => m.kind === 'keyboard') ? '键盘图集正在整理。' : '没有找到匹配的型号，试试其他关键词。'));
-  $('#model-grid').replaceChildren(fragment); $('#model-grid').scrollTop = 0;
-  $('#library-label').textContent = `${state.brand === '全部' ? '全部' : state.brand + ' · '}${kindNames[state.kind]}`;
+  const grid = $('#model-grid');
+  if (append) grid.append(fragment);
+  else { grid.replaceChildren(fragment); grid.scrollTop = 0; }
+  $('#library-label').textContent = `${kindNames[state.kind]} · ${filtered.length} 个系列 · 显示 ${Math.min(visibleCount, filtered.length)}`;
+  const more = $('#model-more');
+  more.hidden = visibleCount >= filtered.length;
+  if (!more.hidden) more.textContent = `再显示 ${Math.min(pageSize, filtered.length - visibleCount)} 个系列`;
+  if (append) grid.querySelectorAll('.model-card')[first]?.focus({ preventScroll: false });
 }
 function cleanFamilyName(group) {
   return group.name.replace(new RegExp(`^${escapeRx(group.models[0]?.brand || '')}\\s*[·|—-]?\\s*`, 'i'), '') || group.name;
@@ -112,6 +133,7 @@ document.querySelectorAll('[data-kind]').forEach(button => button.addEventListen
   state.kind = button.dataset.kind; state.brand = '全部';
   document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-selected', b === button)); renderBrands(); renderGrid();
 }));
+$('#model-more').addEventListener('click', () => { visibleCount += pageSize; renderGrid(true); });
 $('#model-search').addEventListener('input', e => { state.query = e.target.value; renderGrid(); });
 $('#card-view').addEventListener('click', () => { state.cards = state.cards === 'outline' ? 'atlas' : 'outline'; $('#card-view').setAttribute('aria-pressed', state.cards === 'atlas'); $('#card-view').textContent = state.cards === 'atlas' ? '轮廓预览' : '图集预览'; renderGrid(); });
 $('#library-top').addEventListener('click', () => { $('#model-grid').scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); $('#models').scrollIntoView(); });

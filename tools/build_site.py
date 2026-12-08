@@ -1,4 +1,4 @@
-import argparse,hashlib,json,shutil,urllib.request,zipfile
+import argparse,hashlib,json,re,shutil,urllib.request,zipfile
 from pathlib import Path
 from update_changelog import update_changelog
 
@@ -43,7 +43,7 @@ for name in ['index.html','style.css','app.js','demo.js','models.json','.nojekyl
 # Small tracked demo additions overlay the immutable baseline asset archive.
 if (core/'assets').is_dir():
     shutil.copytree(core/'assets',output/'assets',dirs_exist_ok=True)
-update_changelog(output, core/'changelog.json')
+release_version = update_changelog(output, core/'changelog.json')[0]
 # Public IndexNow verification files live beside the project homepage.
 for key_file in core.glob('*.txt'):
     if len(key_file.stem)==32 and all(c in '0123456789abcdef' for c in key_file.stem):
@@ -53,6 +53,7 @@ for key_file in core.glob('*.txt'):
 installer_manifest=json.loads((source/'.website/installer.json').read_text(encoding='utf-8-sig'))
 assert installer_manifest['filename']=='INPUT Setup.exe'
 assert installer_manifest['url'].startswith('https://github.com/PZ099/input-showcase/releases/download/')
+assert f'/v{release_version}/' in installer_manifest['url'], 'Installer and changelog versions differ'
 assert len(installer_manifest['sha256'])==64 and 0<installer_manifest['bytes']<128*1024*1024
 installer=Path(args.installer) if args.installer else source/'_website-installer.exe'
 if not args.installer:
@@ -75,6 +76,14 @@ app=app.replace("'./demo.js'", "'./demo.js?v="+version('demo.js')+"'", 1)
 app=app.replace("fetch('models.json'", "fetch('models.json?v="+version('models.json')+"'", 1)
 (output/'app.js').write_text(app,encoding='utf-8')
 html=(output/'index.html').read_text(encoding='utf-8-sig')
+installer_mib = installer_manifest['bytes'] / (1024 * 1024)
+html, metadata_count = re.subn(
+    r'(<span id="installer-meta">)[^<]*(</span>)',
+    lambda m: f'{m[1]}Windows 10 / 11 · v{release_version} · {installer_mib:.1f} MiB{m[2]}', html)
+html, release_link_count = re.subn(
+    r'(<a id="installer-release" href=")[^"]*(")',
+    lambda m: f'{m[1]}https://github.com/PZ099/input-showcase/releases/tag/v{release_version}{m[2]}', html)
+assert metadata_count == release_link_count == 1, 'Installer metadata markup missing'
 html=html.replace('href="style.css"','href="style.css?v='+version('style.css')+'"',1)
 html=html.replace('src="app.js"','src="app.js?v='+version('app.js')+'"',1)
 (output/'index.html').write_text(html,encoding='utf-8')

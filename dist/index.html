@@ -37,15 +37,6 @@
     "featureList": ["键盘与鼠标输入显示", "手柄摇杆、肩键与扳机反馈", "直播模式与锁定穿透", "按需下载设备模型", "写实与轮廓图集"]
   }
   </script>
-  <script>
-    history.scrollRestoration = 'manual';
-    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
-    addEventListener('pageshow', () => {
-      document.documentElement.style.scrollBehavior = 'auto';
-      scrollTo(0, 0);
-      requestAnimationFrame(() => document.documentElement.style.scrollBehavior = '');
-    });
-  </script>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
@@ -64,7 +55,8 @@
         <h1>INPUT<span class="brand-period">.</span></h1>
         <p class="hero-intro">键鼠 · 手柄输入显示</p>
         <p class="hero-description">Windows 实时输入显示工具，适合游戏直播、Apex 身法教学与操作录制。按键、滚轮、摇杆和扳机，操作看得见。</p>
-        <div class="hero-actions"><a class="button primary" href="downloads/INPUT%20Setup.exe?v=1.0.15" download="INPUT Setup.exe">下载 <span aria-hidden="true">↓</span></a><a class="button text-button" href="#demo">演示 <span aria-hidden="true">↗</span></a></div>
+        <div class="hero-actions"><a class="button primary" href="downloads/INPUT%20Setup.exe?v=1.0.15" download="INPUT Setup.exe">下载 Windows 版 <span aria-hidden="true">↓</span></a><a class="button text-button" href="#demo">试玩演示 <span aria-hidden="true">↗</span></a></div>
+        <p class="download-meta"><span id="installer-meta">Windows 10 / 11 · v1.0.15 · 6.3 MiB</span><a id="installer-release" href="https://github.com/PZ099/input-showcase/releases/tag/v1.0.15">GitHub 发布页 ↗</a></p>
       </div>
       <div class="hero-art" aria-label="G502 X、Viper V3、ROG Harpe、DualSense、Xbox Elite 和飞智八爪鱼轮廓展示">
         <div class="art-grid"></div><div class="art-orbit"></div>
@@ -76,9 +68,9 @@
     <section id="demo" class="section-width demo-section reveal">
       <div class="section-heading"><h2>演示</h2></div>
       <div class="demo-shell">
-        <div class="demo-topbar"><div class="segmented" role="tablist" aria-label="演示输入类型"><button type="button" role="tab" data-demo-mode="keyboard" aria-selected="true">键盘与鼠标</button><button type="button" role="tab" data-demo-mode="controller" aria-selected="false">手柄</button></div><button id="demo-play" class="quiet-button" type="button">播放演示</button></div>
+        <div class="demo-topbar"><div class="segmented" role="tablist" aria-label="演示输入类型"><button type="button" role="tab" data-demo-mode="keyboard" aria-selected="true">键盘与鼠标</button><button type="button" role="tab" data-demo-mode="controller" aria-selected="false">手柄</button></div><button id="demo-play" class="quiet-button" type="button" aria-controls="demo-stage" disabled>播放 5 秒演示</button></div>
         <div id="demo-stage" tabindex="0" aria-label="操作演示"></div>
-        <div class="demo-bottom"><p id="demo-hint">网页演示</p></div>
+        <div class="demo-bottom"><p id="demo-hint">正在加载网页演示…</p></div>
       </div>
     </section>
 
@@ -86,11 +78,11 @@
       <div class="section-heading"><h2>模型库</h2></div>
       <p class="library-intro">从罗技 G502、GPW 到 DualSense、Xbox Elite，按品牌和系列查看设备轮廓与写实图集。软件内可按需下载或删除模型，已下载的型号可离线使用。</p>
       <div class="library-shell">
-        <div class="library-toolbar"><div class="segmented" role="tablist" aria-label="模型类别"><button type="button" data-kind="controller" role="tab" aria-selected="true" aria-controls="model-grid">手柄</button><button type="button" data-kind="mouse" role="tab" aria-selected="false" aria-controls="model-grid">鼠标</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="model-search" type="search" placeholder="搜索品牌或型号" autocomplete="off" aria-label="搜索品牌或型号"></label></div>
+        <div class="library-toolbar"><div class="segmented" role="tablist" aria-label="模型类别"><button type="button" data-kind="controller" role="tab" aria-selected="true" aria-controls="model-grid">手柄</button><button type="button" data-kind="mouse" role="tab" aria-selected="false" aria-controls="model-grid">鼠标</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="model-search" type="search" placeholder="搜品牌或型号，如 DS5 / G502" autocomplete="off" aria-label="搜索品牌或型号"></label></div>
         <div class="brand-filters" id="brand-filters" aria-label="品牌筛选"></div>
-        <div class="library-status"><span id="library-label">全部手柄</span><button type="button" id="card-view" class="quiet-button" aria-pressed="false">图集预览</button></div>
-        <div class="model-grid" id="model-grid" aria-live="polite"><p class="empty-state">正在加载模型库…</p></div>
-        <div class="library-footer"><span></span><button type="button" id="library-top" class="quiet-button">回到顶部 ↑</button></div>
+        <div class="library-status"><span id="library-label" role="status">正在加载型号</span><button type="button" id="card-view" class="quiet-button" aria-pressed="false">图集预览</button></div>
+        <div class="model-grid" id="model-grid"><p class="empty-state">正在加载模型库…</p></div>
+        <div class="library-footer"><button type="button" id="model-more" class="quiet-button" hidden>显示更多</button><button type="button" id="library-top" class="quiet-button">回到顶部 ↑</button></div>
       </div>
     </section>
 
@@ -119,6 +111,12 @@
       </div>
     </section>
     <!-- CHANGELOG:END -->
+    <section class="section-width support-section" aria-labelledby="support-title">
+      <h2 id="support-title">安装和使用</h2>
+      <details><summary>第一次用，怎么让按键显示出来？</summary><p>在 Windows 10 或 11 下载并打开安装包。启动 INPUT 后，先选键鼠或手柄模式，再选设备轮廓。可以先用上面的网页演示，不用安装。</p></details>
+      <details><summary>录屏时显示窗口挡住操作怎么办？</summary><p>先把显示窗口拖到录屏需要的位置，再用直播模式锁定窗口并让鼠标点击穿透。</p></details>
+      <details><summary>找不到设备，或者想离线用？</summary><p>先在模型库换到对应的设备类别，再按品牌或型号搜。型号在软件里下载后可离线使用；模型有轮廓不代表实体设备的每项输入都已实测。</p></details>
+    </section>
 
   </main>
   <footer class="site-footer section-width"><a class="brand" href="#"><img src="assets/logo.svg" width="28" height="28" alt=""><span>INPUT<span class="brand-period">.</span></span></a><a href="https://github.com/PZ099/input-showcase" target="_blank" rel="noopener">GitHub ↗</a></footer>
